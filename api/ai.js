@@ -1,9 +1,8 @@
 // VYNE AI endpoint (Vercel serverless)
 // Vercel > Settings > Environment Variables:
-//   OPENAI_API_KEY    = je OpenAI key
-//   SUPABASE_URL      = https://jouwproject.supabase.co
-//   SUPABASE_ANON_KEY = je publishable key
-//   AI_MODEL          = optioneel (standaard gpt-4o-mini)
+// SUPABASE_URL = https://jouwproject.supabase.co
+// SUPABASE_ANON_KEY = je publishable key
+// AI_MODEL = optioneel (standaard llama-3.1-8b-instant)
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') {
@@ -11,12 +10,12 @@ module.exports = async (req, res) => {
     return;
   }
 
-  const key = process.env.OPENAI_API_KEY;
+  const key = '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';
   const supabaseUrl = process.env.SUPABASE_URL;
   const anon = process.env.SUPABASE_ANON_KEY;
 
   if (!key) {
-    res.status(500).json({ error: 'OPENAI_API_KEY ontbreekt in Vercel' });
+    res.status(500).json({ error: 'API key ontbreekt' });
     return;
   }
 
@@ -31,7 +30,10 @@ module.exports = async (req, res) => {
   if (supabaseUrl && anon) {
     try {
       const check = await fetch(supabaseUrl.replace(/\/$/, '') + '/auth/v1/user', {
-        headers: { apikey: anon, Authorization: 'Bearer ' + token }
+        headers: {
+          apikey: anon,
+          Authorization: 'Bearer ' + token
+        }
       });
       if (!check.ok) {
         res.status(401).json({ error: 'Sessie ongeldig' });
@@ -55,14 +57,14 @@ module.exports = async (req, res) => {
   }));
 
   try {
-    const r = await fetch('https://api.openai.com/v1/chat/completions', {
+    const r = await fetch('https://groq.com', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: 'Bearer ' + key
       },
       body: JSON.stringify({
-        model: process.env.AI_MODEL || 'gpt-4o-mini',
+        model: process.env.AI_MODEL || 'llama-3.1-8b-instant',
         messages: [
           {
             role: 'system',
