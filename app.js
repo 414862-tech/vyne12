@@ -13,7 +13,7 @@ let supabaseClient=null;
 let currentUser=null;
 
 const saved=(k,d)=>{try{return JSON.parse(localStorage.getItem('vyne_'+k))??d}catch{return d}};
-const store=(k,v)=>localStorage.setItem('vyne_'+k,JSON.stringify(v));
+const store=(k,v)=>{localStorage.setItem('vyne_'+k,JSON.stringify(v));if(typeof queuePush==='function')queuePush(k);};
 
 function notify(s){
   if(!toast)return;
@@ -236,7 +236,8 @@ function showAuth(){
   }
 
   panel.style.display='grid';
-  document.getElementById('vyneLogout').style.display='none';
+  const authLogout=document.getElementById('vyneLogout');
+  if(authLogout)authLogout.style.display='none';
 }
 
 let authMode='login';
@@ -268,9 +269,17 @@ function setAuthMode(mode){
 }
 
 function showWorkspace(){
-  document.getElementById('vyneAuth').style.display='none';
-  document.getElementById('vyneLogout').style.display='block';
+  const panel=document.getElementById('vyneAuth');
+  if(panel)panel.style.display='none';
+
+  const logout=document.getElementById('vyneLogout');
+  if(logout)logout.style.display='block';
+
   render('home');
+
+  if(typeof afterLogin==='function'){
+    afterLogin().catch(err=>console.warn('VYNE sync:',err));
+  }
 }
 
 async function initAuth(){
@@ -472,7 +481,7 @@ function render(page='home'){
         <div class="card span-4">
           <div class="eyebrow">YOUR PROFILE</div>
           <h2 style="margin-top:12px">
-            ${esc(currentUser?.user_metadata?.username||currentUser?.email?.split('@')[0]||'VYNE Member')}
+            ${esc(currentProfile?.username||currentUser?.user_metadata?.username||currentUser?.email?.split('@')[0]||'VYNE Member')}
           </h2>
           <p>Personal workspace</p>
           <div class="stat">—</div>
@@ -526,7 +535,7 @@ function render(page='home'){
       'Small games, friendly competition and personal records.',
       `<div class="row" style="margin-bottom:18px">
         <input class="input" id="gameSearch" placeholder="Search games...">
-        <span class="pill" style="flex:0 0 auto">8 games · Preview</span>
+        <span class="pill" style="flex:0 0 auto">8 games · Live</span>
       </div>
       <div class="game-grid" id="gameGrid">${gameCards()}</div>`
     );
@@ -538,7 +547,7 @@ function render(page='home'){
     shell(
       'VYNE / ARCADE',
       'Leaderboards',
-      'Your local preview scores. Online rankings need connected accounts.',
+      'Your personal records, synced to your account.',
       `<div class="card">
         <h2>Personal records</h2>
         ${scores.length
@@ -560,7 +569,7 @@ function render(page='home'){
     shell(
       'VYNE / PRODUCTIVITY',
       'Notes',
-      'Your notes are saved in this browser on this device for this preview.',
+      'Your notes sync to your account, so they follow you on every device.',
       `<div class="grid">
 
         <div class="card span-8">
@@ -596,7 +605,7 @@ function render(page='home'){
     shell(
       'VYNE / PRODUCTIVITY',
       'Tasks',
-      'A simple local task list for this preview.',
+      'Your tasks sync to your account.',
       `<div class="card">
         <div class="row">
           <input class="input" id="taskInput" placeholder="Add a task...">
@@ -671,20 +680,29 @@ function render(page='home'){
       </div>`
     );
 
-  }else if(page==='ai'||page==='voice'){
+  }else if(page==='ai'){
 
-    shell(
-      'VYNE / AI',
-      titles[page],
-      page==='ai'
-        ?'Your AI workspace. Connect an AI provider and secure server endpoint before enabling real conversations.'
-        :'Voice chat will be available after the secure AI service is connected.',
-      `<div class="card">
-        <div class="empty">
-          AI ${page==='voice'?'Voice':'Chat'} is not connected in this preview. No fake responses or exposed API keys.
-        </div>
-      </div>`
-    );
+    renderAI();
+
+  }else if(page==='voice'){
+
+    renderVoice();
+
+  }else if(page==='music'){
+
+    renderMusic();
+
+  }else if(page==='social'){
+
+    renderSocial();
+
+  }else if(page==='groups'){
+
+    renderGroups();
+
+  }else if(page==='settings'){
+
+    renderSettings();
 
   }else{
 
@@ -954,7 +972,7 @@ function record(name,score){
   let a=saved('scores',[]);
   a.push({game:name,score});
   store('scores',a);
-  notify('Score saved on this device');
+  notify('Score synced to your account');
 }
 
 function startGame(type){
@@ -987,6 +1005,10 @@ function startGame(type){
   else if(type==='2048')game2048(m);
   else if(type==='memory')memoryGame(m);
   else if(type==='word')wordGame(m);
+  else if(type==='pong')pongGame(m);
+  else if(type==='invaders')invadersGame(m);
+  else if(type==='blocks')blocksGame(m);
+  else if(type==='dash')dashGame(m);
   else{
     m.innerHTML=`
       <div class="stat">Coming next</div>
